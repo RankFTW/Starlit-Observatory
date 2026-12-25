@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 namespace Observatory
 {
-    public class Reading { public double Cpu = double.NaN, CpuGHz = double.NaN, MemoryUsed = double.NaN, MemoryTotal = double.NaN, Gpu = double.NaN, Vram = double.NaN, VramTotal = double.NaN, DiskRead = double.NaN, DiskWrite = double.NaN, Down = double.NaN, Up = double.NaN; public Dictionary<string, double> DriveRead, DriveWrite; public List<Use> TopCpu, TopMemory, TopGraphics; public Dictionary<string, CardUse> Card; }
+    public class Reading { public double Cpu = double.NaN, CpuGHz = double.NaN, CpuTemp = double.NaN, CpuPowerW = double.NaN, MemoryUsed = double.NaN, MemoryTotal = double.NaN, Gpu = double.NaN, GpuTemp = double.NaN, GpuClockMHz = double.NaN, GpuMemClockMHz = double.NaN, GpuPowerW = double.NaN, GpuFanPct = double.NaN, GpuVoltageV = double.NaN, Vram = double.NaN, VramTotal = double.NaN, DiskRead = double.NaN, DiskWrite = double.NaN, Down = double.NaN, Up = double.NaN; public Dictionary<string, double> DriveRead, DriveWrite; public List<Use> TopCpu, TopMemory, TopGraphics; public Dictionary<string, CardUse> Card; }
 
     public class Meters : IDisposable
     {
@@ -18,7 +18,7 @@ namespace Observatory
         [StructLayout(LayoutKind.Sequential)] struct MemoryStatus { public uint Length, Load; public ulong Total, Free, a, b, c, d, e; }
         [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemoryStatus s);
 
-        IntPtr more, eachRead, eachWrite, eachGpu, eachListed; string card; int turn; readonly Busy busy = new Busy(); public volatile bool WantDrives, WantTop, WantCard;        // only asked for while they are shown
+        IntPtr more, eachRead, eachWrite, eachGpu, eachListed; string card; int turn; readonly Busy busy = new Busy(); readonly Sensors sensors = new Sensors(); public volatile bool WantDrives, WantTop, WantCard;        // only asked for while they are shown
         IntPtr query, cpu, speed, gpu, vram, read, write, down, up; readonly double baseGHz, vramTotal;
         public Meters()
         {
@@ -62,6 +62,7 @@ namespace Observatory
             foreach (KeyValuePair<string, double> v in Values(vram)) if (double.IsNaN(r.Vram) || v.Value > r.Vram) { r.Vram = v.Value; card = v.Key; }         // the busiest card, not the built-in one as well
             Dictionary<string, double> engines = new Dictionary<string, double>(); foreach (KeyValuePair<string, double> v in Values(gpu)) { int i = v.Key.IndexOf("_luid_"); if (i < 0) continue; string k = v.Key.Substring(i); double had; engines.TryGetValue(k, out had); engines[k] = had + v.Value; }
             foreach (double v in engines.Values) r.Gpu = double.IsNaN(r.Gpu) ? Math.Min(100, v) : Math.Max(r.Gpu, Math.Min(100, v));          // Task Manager shows the busiest engine too
+            sensors.Fill(r);
             return More(r);
         }
         Reading More(Reading r)
@@ -84,6 +85,6 @@ namespace Observatory
             foreach (KeyValuePair<string, double> v in Values(counter)) { if (card != null && !v.Key.EndsWith(card, StringComparison.OrdinalIgnoreCase)) continue; string[] p = v.Key.Split('_'); int id; if (p.Length < 2 || !int.TryParse(p[1], out id)) continue; CardUse u; if (!to.TryGetValue(id, out u)) to[id] = u = new CardUse(); if (listed) u.Listed += v.Value; else u.Real += v.Value; }
         }
         static Dictionary<string, double> Letters(IntPtr c) { Dictionary<string, double> o = new Dictionary<string, double>(); foreach (KeyValuePair<string, double> v in Values(c)) if (v.Key.Length == 2 && v.Key[1] == ':') o[v.Key] = v.Value; return o; }
-        public void Dispose() { if (more != IntPtr.Zero) { PdhCloseQuery(more); more = IntPtr.Zero; } if (query != IntPtr.Zero) { PdhCloseQuery(query); query = IntPtr.Zero; } }
+        public void Dispose() { sensors.Dispose(); if (more != IntPtr.Zero) { PdhCloseQuery(more); more = IntPtr.Zero; } if (query != IntPtr.Zero) { PdhCloseQuery(query); query = IntPtr.Zero; } }
     }
 }

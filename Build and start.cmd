@@ -9,13 +9,14 @@ if not exist "%FW%\csc.exe" (
     pause
     exit /b 1
 )
-"%FW%\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /warn:0 "/out:..\Starlit Observatory.exe" /win32icon:App.ico /win32manifest:App.manifest /resource:Window.xaml,Window.xaml /resource:App.ico,App.ico "/r:%FW%\WPF\PresentationFramework.dll" "/r:%FW%\WPF\PresentationCore.dll" "/r:%FW%\WPF\WindowsBase.dll" "/r:%FW%\System.Xaml.dll" *.cs > ..\build.log 2>&1
+"%FW%\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /warn:0 "/out:..\Starlit Observatory.exe" /win32icon:App.ico /win32manifest:App.manifest /resource:Window.xaml,Window.xaml /resource:App.ico,App.ico "/r:%FW%\WPF\PresentationFramework.dll" "/r:%FW%\WPF\PresentationCore.dll" "/r:%FW%\WPF\WindowsBase.dll" "/r:%FW%\System.Xaml.dll" "/r:..\lib\LibreHardwareMonitorLib.dll" *.cs > ..\build.log 2>&1
 if errorlevel 1 (
     echo The build failed. If the app is running, right-click its icon beside the clock, choose Exit and try again. The compiler said:
     type ..\build.log
     pause
     exit /b 1
 )
+copy /y ..\lib\*.dll .. > nul
 cd ..
 del build.log
 start "" "Starlit Observatory.exe"

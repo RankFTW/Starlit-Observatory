@@ -532,6 +532,12 @@
                     <DockPanel><Button x:Name="StarReset" DockPanel.Dock="Right" Content="Reset order" Style="{StaticResource Btn}" Height="28"/><StackPanel><TextBlock Text="Sections" Style="{StaticResource Title}"/><TextBlock Text="Drag a section by its dots, or use the arrows. On Stargazer, click a heading to fold it." Style="{StaticResource Dim}"/></StackPanel></DockPanel>
                     <StackPanel x:Name="StarParts" Margin="0,10,0,0" Background="Transparent"/>
                 </StackPanel></Border>
+                <Border x:Name="SystemCard" Style="{StaticResource Card}" Margin="0,10,0,0" Width="720"><StackPanel>
+                    <TextBlock Text="System metrics" Style="{StaticResource Title}"/>
+                    <TextBlock Text="Choose which processor, memory and graphics readings appear under System on Stargazer." Style="{StaticResource Dim}" Margin="0,4,0,10"/>
+                    <UniformGrid x:Name="StarSystemItems" Columns="2"/>
+                    <TextBlock Text="GPU sensors read directly from NVIDIA drivers. CPU temperature and power read directly via LibreHardwareMonitor + PawnIO (no Afterburner or HWiNFO needed once PawnIO is installed)." Style="{StaticResource Dim}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                </StackPanel></Border>
                 <Border x:Name="PlaceCard" Style="{StaticResource Card}" Margin="0,10,0,0" Width="720"><StackPanel>
                     <TextBlock Text="Weather" Style="{StaticResource Title}"/><TextBlock x:Name="PlaceNow" Margin="0,6,0,8" TextWrapping="Wrap"/>
                     <DockPanel KeyboardNavigation.TabNavigation="Local"><Button x:Name="PlaceFind" TabIndex="2" DockPanel.Dock="Right" Content="Find" Style="{StaticResource Btn}" Margin="8,0,0,0"/><TextBox x:Name="PlaceText" TabIndex="1" Style="{StaticResource Write}" AutomationProperties.Name="Town or city"/></DockPanel>

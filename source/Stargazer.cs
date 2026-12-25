@@ -74,7 +74,7 @@ namespace Observatory
         const double Wide = 280, Spill = 100;
         readonly StarOptions options; readonly ResourceDictionary look; readonly Func<Palette> palette; readonly Func<bool> glass; readonly Action open, writes, close, exit;
         Window window; IntPtr handle; Border picture, layer, tint; StackPanel body; BlurEffect blur; Wallpaper paper; string paperMark = ""; int shrink = 1; DateTime paperRead, paperChecked; bool windowsBlur, closing, placing; int taskbarMade; IntPtr hook, hookToo; Desk.WinEvent heard; readonly DispatcherTimer watch = new DispatcherTimer(DispatcherPriority.Send); int looks;
-        readonly Dictionary<string, FrameworkElement> parts = new Dictionary<string, FrameworkElement>(); readonly DispatcherTimer clock = new DispatcherTimer(DispatcherPriority.Background); TextBlock time, date, sky, degrees, feels, wind, down, up, read, write, total, first, firstSize, clockSpeed, memory; readonly TextBlock[] sysText = new TextBlock[4]; readonly Rectangle[] sysBar = new Rectangle[4]; StackPanel driveRows, topRows, serverRows; Button go; FrameworkElement drivePart, topPart; Reading last; Dictionary<string, double> free = new Dictionary<string, double>(), size = new Dictionary<string, double>(); Dictionary<string, string> labels = new Dictionary<string, string>(); DateTime drivesRead;
+        readonly Dictionary<string, FrameworkElement> parts = new Dictionary<string, FrameworkElement>(); readonly DispatcherTimer clock = new DispatcherTimer(DispatcherPriority.Background); TextBlock time, date, sky, degrees, feels, wind, down, up, read, write, total, first, firstSize, memory; readonly TextBlock[] sysText = new TextBlock[4]; readonly Rectangle[] sysBar = new Rectangle[4]; readonly Dictionary<string, FrameworkElement> sysItems = new Dictionary<string, FrameworkElement>(); readonly Dictionary<string, TextBlock> sysValues = new Dictionary<string, TextBlock>(); StackPanel driveRows, topRows, serverRows; Button go; FrameworkElement drivePart, topPart; Reading last; Dictionary<string, double> free = new Dictionary<string, double>(), size = new Dictionary<string, double>(); Dictionary<string, string> labels = new Dictionary<string, string>(); DateTime drivesRead;
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string s);
 
         public Stargazer(StarOptions o, ResourceDictionary shared, Func<Palette> colors, Func<bool> isGlass, Action openHub, Action openWrites, Action closeStar, Action quit)
@@ -231,18 +231,69 @@ namespace Observatory
 
         void Build()
         {
-            parts.Clear(); heads.Clear(); pressed = null; lines.Clear(); StackPanel p = new StackPanel(); time = Text("", 36, "Text"); time.Margin = new Thickness(0, -4, 0, 0); date = Text("", 14.5, "Heading"); p.Children.Add(time); p.Children.Add(date); parts["clock"] = p;
+            parts.Clear(); heads.Clear(); pressed = null; lines.Clear(); sysItems.Clear(); sysValues.Clear(); StackPanel p = new StackPanel(); time = Text("", 36, "Text"); time.Margin = new Thickness(0, -4, 0, 0); date = Text("", 14.5, "Heading"); p.Children.Add(time); p.Children.Add(date); parts["clock"] = p;
             p = Section("weather", "WEATHER"); sky = Text("", 14, "Text"); degrees = Text("", 14, "Text"); feels = Text("", 14, "TextDim"); wind = Text("", 14, "TextDim"); p.Children.Add(Row(sky, degrees, 2)); p.Children.Add(Row(feels, wind, 3));
-            p = Section("system", "SYSTEM"); string[] n = { "Processor", "Memory", "Graphics load", "Graphics memory" }; for (int i = 0; i < 4; i++) { sysText[i] = Text("–", 14, "Text"); p.Children.Add(Row(Text(n[i], 14, "Text"), sysText[i], i == 0 ? 2 : 5)); p.Children.Add(Bar(out sysBar[i])); if (i < 2) { TextBlock more = Text("", 13, "TextDim"); more.VerticalAlignment = VerticalAlignment.Bottom; more.Margin = new Thickness(10, 0, 0, 0); DockPanel d = (DockPanel)sysText[i].Parent; d.Children.Remove(sysText[i]); sysText[i].Margin = new Thickness(10, 0, 0, 0); sysText[i].HorizontalAlignment = HorizontalAlignment.Right; Grid held = new Grid { MinWidth = 48 }; held.Children.Add(sysText[i]); DockPanel.SetDock(held, Dock.Right); d.Children.Insert(0, held); DockPanel.SetDock(more, Dock.Right); d.Children.Insert(1, more); if (i == 0) clockSpeed = more; else memory = more; } }
+            p = Section("system", "SYSTEM");
+            Action<string, string, int, bool> addBar = delegate(string key, string label, int idx, bool withMemory)
+            {
+                StackPanel box = new StackPanel();
+                sysText[idx] = Text("–", 14, "Text");
+                FrameworkElement row = Row(Text(label, 14, "Text"), sysText[idx], 0);
+                if (withMemory)
+                {
+                    memory = Text("", 13, "TextDim"); memory.VerticalAlignment = VerticalAlignment.Bottom; memory.Margin = new Thickness(10, 0, 0, 0);
+                    DockPanel d = (DockPanel)row; d.Children.Remove(sysText[idx]); sysText[idx].Margin = new Thickness(10, 0, 0, 0); sysText[idx].HorizontalAlignment = HorizontalAlignment.Right;
+                    Grid held = new Grid { MinWidth = 48 }; held.Children.Add(sysText[idx]); DockPanel.SetDock(held, Dock.Right); d.Children.Insert(0, held); DockPanel.SetDock(memory, Dock.Right); d.Children.Insert(1, memory);
+                }
+                box.Children.Add(row); box.Children.Add(Bar(out sysBar[idx]));
+                p.Children.Add(box); sysItems[key] = box;
+            };
+            Action<string, string> addMetric = delegate(string key, string label)
+            {
+                TextBlock val = Text("–", 13.5, "Text");
+                FrameworkElement row = Row(Text(label, 13.5, "TextDim"), val, 0);
+                p.Children.Add(row); sysItems[key] = row; sysValues[key] = val;
+            };
+            addBar("cpu", "CPU usage", 0, false);
+            addMetric("cpu-temp", "CPU temperature");
+            addMetric("cpu-clock", "CPU clock");
+            addMetric("cpu-power", "CPU power");
+            addBar("ram", "RAM usage", 1, true);
+            addBar("gpu", "GPU usage", 2, false);
+            addMetric("gpu-temp", "GPU temperature");
+            addMetric("gpu-clock", "GPU core clock");
+            addMetric("gpu-power", "GPU power");
+            addBar("vram", "VRAM", 3, false);
+            addMetric("gpu-mem-clock", "GPU memory clock");
+            addMetric("gpu-fan", "GPU fan speed");
+            addMetric("gpu-voltage", "GPU voltage");
+            ApplySystemItems();
             p = Section("network", "NETWORK"); down = Text("–", 14, "Text"); up = Text("–", 14, "Text"); p.Children.Add(Row(Text("Download", 14, "NetDown"), down, 2)); p.Children.Add(Row(Text("Upload", 14, "NetUp"), up, 3)); if (net.Parent != null) ((Panel)net.Parent).Children.Remove(net); p.Children.Add(net);
             p = Section("servers", "SERVERS"); serverRows = p; serverMark = null; parts["servers"].MouseEnter += delegate { ServerRows(); }; parts["servers"].MouseLeave += delegate { ServerRows(); };
             p = Section("drives", "DRIVES"); driveRows = new StackPanel(); p.Children.Add(driveRows); read = Text("–", 14, "TextDim"); write = Text("–", 14, "TextDim"); p.Children.Add(Row(Text("Read", 14, "TextDim"), read, 5)); p.Children.Add(Row(Text("Write", 14, "TextDim"), write, 3)); drivePart = parts["drives"]; drivePart.MouseEnter += delegate { DriveRows(); }; drivePart.MouseLeave += delegate { DriveRows(); };
             p = Section("top", "TOP PROCESSES"); topRows = new StackPanel(); p.Children.Add(topRows); topPart = parts["top"]; topPart.MouseEnter += delegate { TopRows(); }; topPart.MouseLeave += delegate { TopRows(); };
             p = Section("writes", "WRITE TRAILS"); total = Text("", 14, "Text"); first = Text("", 14, "TextDim"); firstSize = Text("", 14, "TextDim"); p.Children.Add(Row(Text("Counted today", 14, "Text"), total, 2)); p.Children.Add(Row(first, firstSize, 3)); go = new Button { Height = 28, FontSize = 13, Margin = new Thickness(0, 8, 0, 0), Focusable = false }; go.SetResourceReference(FrameworkElement.StyleProperty, "Btn"); go.Click += delegate { writes(); }; p.Children.Add(go); Heads();
         }
+        public void ApplySystemItems()
+        {
+            bool first = true;
+            foreach (string k in StarOptions.SystemKeys)
+            {
+                FrameworkElement el;
+                if (!sysItems.TryGetValue(k, out el)) continue;
+                bool on = options.SystemOn.Contains(k);
+                el.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                if (on)
+                {
+                    bool isBar = k == "cpu" || k == "ram" || k == "gpu" || k == "vram";
+                    el.Margin = new Thickness(0, first ? 2 : isBar ? 6 : 3, 0, 0);
+                    first = false;
+                }
+            }
+        }
         public void Arrange()
         {
-            if (body == null) return; Peek(); body.Children.Clear(); foreach (string k in options.Order) if (options.On.Contains(k)) { FrameworkElement e = parts[k]; e.Margin = new Thickness(0, body.Children.Count == 0 ? 0 : 16, 0, 0); body.Children.Add(e); }
+            if (body == null) return; Peek(); ApplySystemItems(); body.Children.Clear(); foreach (string k in options.Order) if (options.On.Contains(k)) { FrameworkElement e = parts[k]; e.Margin = new Thickness(0, body.Children.Count == 0 ? 0 : 16, 0, 0); body.Children.Add(e); }
             if (body.Children.Count == 0) body.Children.Add(Text("No sections chosen", 14, "TextDim"));
         }
         static readonly int[] Around = { 0, 0, 1, 0, 2, 1, 2, 2, 1, 2, 0, 2, -1, 1, -2, 0, -2, -1, -1, -2, 0, -2, 1, -1 };
@@ -261,7 +312,19 @@ namespace Observatory
         readonly TwoLines net = new TwoLines { Height = 34, Margin = new Thickness(0, 7, 0, 0) }; Reading drawn;
         public void Take(Reading r)
         {
-            if (r != drawn) { drawn = r; net.Add(r.Down, r.Up); } if (window == null) return; last = r; if (asleep) return; Settle(); double m = r.MemoryUsed / r.MemoryTotal; Say2(sysText[0], Percent(r.Cpu)); Say2(sysText[1], Percent(m * 100)); Say2(clockSpeed, double.IsNaN(r.CpuGHz) ? "" : r.CpuGHz.ToString("0.00") + " GHz"); Say2(memory, double.IsNaN(m) ? "" : (r.MemoryUsed / 1073741824).ToString("0.0") + " / " + Math.Round(r.MemoryTotal / 1073741824).ToString("0") + " GB"); Say2(sysText[2], Percent(r.Gpu)); Say2(sysText[3], Gb(r.Vram)); Fill(sysBar[0], r.Cpu / 100); Fill(sysBar[1], m); Fill(sysBar[2], r.Gpu / 100); Fill(sysBar[3], r.Vram / r.VramTotal);
+            if (r != drawn) { drawn = r; net.Add(r.Down, r.Up); } if (window == null) return; last = r; if (asleep) return; Settle(); double m = r.MemoryUsed / r.MemoryTotal;
+            Say2(sysText[0], Percent(r.Cpu)); Say2(sysText[1], Percent(m * 100)); Say2(memory, double.IsNaN(m) ? "" : (r.MemoryUsed / 1073741824).ToString("0.0") + " / " + Math.Round(r.MemoryTotal / 1073741824).ToString("0") + " GB"); Say2(sysText[2], Percent(r.Gpu)); Say2(sysText[3], Gb(r.Vram));
+            Fill(sysBar[0], r.Cpu / 100); Fill(sysBar[1], m); Fill(sysBar[2], r.Gpu / 100); Fill(sysBar[3], r.Vram / r.VramTotal);
+            Action<string, string> setVal = delegate(string k, string v) { TextBlock tb; if (sysValues.TryGetValue(k, out tb)) Say2(tb, v); };
+            setVal("cpu-temp", double.IsNaN(r.CpuTemp) ? "–" : Math.Round(r.CpuTemp).ToString("0") + " °C");
+            setVal("cpu-clock", double.IsNaN(r.CpuGHz) ? "–" : Math.Round(r.CpuGHz * 1000).ToString("0") + " MHz");
+            setVal("cpu-power", double.IsNaN(r.CpuPowerW) ? "–" : r.CpuPowerW.ToString("0.0") + " W");
+            setVal("gpu-temp", double.IsNaN(r.GpuTemp) ? "–" : Math.Round(r.GpuTemp).ToString("0") + " °C");
+            setVal("gpu-clock", double.IsNaN(r.GpuClockMHz) ? "–" : Math.Round(r.GpuClockMHz).ToString("0") + " MHz");
+            setVal("gpu-power", double.IsNaN(r.GpuPowerW) ? "–" : r.GpuPowerW.ToString("0.0") + " W");
+            setVal("gpu-mem-clock", double.IsNaN(r.GpuMemClockMHz) ? "–" : Math.Round(r.GpuMemClockMHz).ToString("0") + " MHz");
+            setVal("gpu-fan", double.IsNaN(r.GpuFanPct) ? "–" : Math.Round(r.GpuFanPct).ToString("0") + "%");
+            setVal("gpu-voltage", double.IsNaN(r.GpuVoltageV) ? "–" : r.GpuVoltageV.ToString("0.000") + " V");
             Say2(down, Rate(r.Down)); Say2(up, Rate(r.Up)); Say2(read, Rate(r.DiskRead)); Say2(write, Rate(r.DiskWrite)); if (options.Open("drives")) { FreeSpace(); DriveRows(); } if (options.Open("top")) TopRows(); Heads();
         }
         bool looking;

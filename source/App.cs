@@ -387,6 +387,16 @@ namespace Observatory
             s.ValueChanged += delegate { int v = (int)Math.Round(s.Value); Text("StarAmount").Text = v + "%"; if (settingUp) return; if (choice == ThemeChoice.Glass) star.Frost = v; else star.Solid = v; gazer.Refresh(); later.Stop(); later.Start(); };
             Get<Button>("StarReset").Click += delegate { star.Order = StarOptions.Keys.ToList(); Reordered(); };
             StackPanel list = Get<StackPanel>("StarParts"); foreach (string k in StarOptions.Keys) partRows[k] = PartRow(k); PartOrder();
+            System.Windows.Controls.Primitives.UniformGrid sysList = Get<System.Windows.Controls.Primitives.UniformGrid>("StarSystemItems");
+            foreach (string sk in StarOptions.SystemKeys)
+            {
+                string key = sk;
+                CheckBox cb = new CheckBox { Content = StarOptions.SystemNameOf(key), IsChecked = star.SystemOn.Contains(key), Margin = new Thickness(0, 4, 12, 4) };
+                cb.SetResourceReference(FrameworkElement.StyleProperty, "Check");
+                RoutedEventHandler sh = delegate { if (settingUp) return; if (cb.IsChecked == true) star.SystemOn.Add(key); else star.SystemOn.Remove(key); star.Save(); gazer.ApplySystemItems(); };
+                cb.Checked += sh; cb.Unchecked += sh;
+                sysList.Children.Add(cb);
+            }
             list.MouseMove += delegate(object o, MouseEventArgs e) { if (dragging == null) return; if (star.Move(dragging, (int)Math.Floor(e.GetPosition(list).Y / PartHeight))) { PartOrder(); gazer.Arrange(); } };
             list.MouseLeftButtonUp += delegate { if (dragging != null) list.ReleaseMouseCapture(); }; list.LostMouseCapture += delegate { if (dragging == null) return; partRows[dragging].Background = Brushes.Transparent; dragging = null; star.Save(); };
             Get<Button>("PlaceFind").Click += delegate { FindPlace(); }; Get<TextBox>("PlaceText").KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key == Key.Enter) { e.Handled = true; FindPlace(); } }; StarPage();
@@ -413,7 +423,7 @@ namespace Observatory
         void StarPage()
         {
             settingUp = true; bool g = choice == ThemeChoice.Glass; Get<CheckBox>("StarShown").IsChecked = star.Shown; Get<CheckBox>("StarLocked").IsChecked = star.Locked; Get<CheckBox>("RunStart").IsChecked = StartsWithWindows(); Get<CheckBox>("RunTray").IsChecked = stay; Get<CheckBox>("StarMoving").IsChecked = star.Moving; Get<CheckBox>("StarHover").IsChecked = star.Hover; Get<CheckBox>("UseCard").IsChecked = useCard; Get<Slider>("StarOpacity").Value = g ? star.Frost : star.Solid; Text("StarAmount").Text = (g ? star.Frost : star.Solid) + "%"; settingUp = false;
-            Text("StarFull").Text = g ? "Frosted" : "Solid"; Get<StackPanel>("StarMovingPart").Visibility = Show(g); Get<Border>("PlaceCard").Visibility = Show(star.On.Contains("weather")); Get<Border>("ServerCard").Visibility = Show(star.On.Contains("servers")); Text("PlaceNow").Text = place == null ? "Which town or city should it show?" : "Showing the weather for " + place.Name;
+            Text("StarFull").Text = g ? "Frosted" : "Solid"; Get<StackPanel>("StarMovingPart").Visibility = Show(g); Get<Border>("SystemCard").Visibility = Show(star.On.Contains("system")); Get<Border>("PlaceCard").Visibility = Show(star.On.Contains("weather")); Get<Border>("ServerCard").Visibility = Show(star.On.Contains("servers")); Text("PlaceNow").Text = place == null ? "Which town or city should it show?" : "Showing the weather for " + place.Name;
         }
         void FindPlace()
         {
